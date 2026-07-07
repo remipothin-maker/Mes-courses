@@ -511,15 +511,18 @@ function initSync(){
       });
 
       // écoute temps réel des changements distants
+      let firstSnap=true;
       window._fbRef.on("value",snap=>{
         const remote=snap.val();
         if(!remote){
           // base vide : on y pousse nos données locales actuelles
+          firstSnap=false;
           schedulePush();
           return;
         }
-        // on n'applique le distant que s'il est plus récent (évite d'écraser une saisie locale)
-        if(!DB.updatedAt || (remote.updatedAt||0) >= DB.updatedAt){
+        // Au tout premier chargement, le cloud fait autorité (il contient les données partagées).
+        // Ensuite seulement, on protège les saisies locales plus récentes.
+        if(firstSnap || !DB.updatedAt || (remote.updatedAt||0) >= DB.updatedAt){
           remoteApplying=true;
           DB=normalizeDB(remote);
           try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }catch(e){}
@@ -527,6 +530,7 @@ function initSync(){
           remoteApplying=false;
           setSync("ok","Synchro");
         }
+        firstSnap=false;
       });
     })
     .catch(()=>setSync("off","Local"));
