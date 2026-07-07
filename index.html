@@ -436,13 +436,30 @@ function load(){
   }catch(e){}
   return JSON.parse(JSON.stringify(DEFAULT_DB));
 }
+function toArray(v){
+  // Firebase renvoie parfois les tableaux sous forme d'objet {0:..,1:..} ou avec des trous.
+  if(Array.isArray(v)) return v.filter(x=>x!=null);
+  if(v && typeof v==="object") return Object.keys(v).sort((a,b)=>a-b).map(k=>v[k]).filter(x=>x!=null);
+  return [];
+}
 function normalizeDB(d){
   d=d||{};
-  if(!d.breakfasts) d.breakfasts=[];
-  if(!d.dishes) d.dishes=[];
-  if(!d.plan) d.plan={};
-  if(!d.checked) d.checked={};
+  d.dishes=toArray(d.dishes).map(fixItem);
+  d.breakfasts=toArray(d.breakfasts).map(fixItem);
+  d.plan=(d.plan&&typeof d.plan==="object")?d.plan:{};
+  d.checked=(d.checked&&typeof d.checked==="object")?d.checked:{};
   return d;
+}
+function fixItem(it){
+  it=it||{};
+  if(!it.id) it.id=uid();
+  if(typeof it.name!=="string") it.name=String(it.name||"");
+  it.ing=toArray(it.ing).map(g=>({
+    n:(g&&typeof g.n==="string")?g.n:String((g&&g.n)||""),
+    q:(g&&g.q!=null)?String(g.q):"",
+    r:(g&&g.r)?g.r:"Autre"
+  }));
+  return it;
 }
 function uid(){ return Math.random().toString(36).slice(2,9); }
 
@@ -1038,7 +1055,6 @@ document.getElementById("syncPill").onclick=()=>{
   else if(window._fbRef) toast("Foyer « "+FOYER_ID+" » — données partagées");
   else toast("Connexion à la synchro…");
 };
-// Service worker (hors ligne) — ignoré silencieusement en ouverture locale file://
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
