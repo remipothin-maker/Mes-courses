@@ -1,5 +1,5 @@
 // Service worker minimal — met en cache la coquille de l'app pour un usage hors ligne.
-const CACHE = "carnet-v1";
+const CACHE = "carnet-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -26,7 +26,20 @@ self.addEventListener("fetch", e => {
       req.url.includes("gstatic.com") || req.url.includes("googleapis.com")) {
     return;
   }
-  // Coquille de l'app : cache d'abord, réseau ensuite.
+  const isPage = req.mode === "navigate" || req.destination === "document" ||
+                 req.url.endsWith("index.html") || req.url.endsWith("/");
+  if (isPage) {
+    // Page de l'app : réseau d'abord (pour recevoir les mises à jour), cache en secours.
+    e.respondWith(
+      fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put("./index.html", copy));
+        return res;
+      }).catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
+  // Autres ressources (icônes, manifeste) : cache d'abord.
   e.respondWith(
     caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (req.method === "GET" && res.status === 200 && res.type === "basic") {
